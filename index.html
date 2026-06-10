@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>데이터 기반 경영 진단 및 상권 시뮬레이터</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            50: '#f0f3fa',
+                            100: '#e0e7f5',
+                            200: '#c2d2eb',
+                            300: '#94b3dc',
+                            400: '#5f8ec9',
+                            500: '#3b6fb5',
+                            600: '#2c5699',
+                            700: '#25457c',
+                            800: '#1e3a8a', /* 메인 브랜드 컬러 */
+                            900: '#1d3368',
+                            950: '#111e3f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col md:flex-row">
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 모바일 네비게이션 헤더 (모바일 전용) -->
+    <header class="md:hidden bg-navy-800 text-white flex items-center justify-between px-4 py-3 shadow-md sticky top-0 z-40">
+        <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-chart-line text-xl text-teal-400"></i>
+            <span class="font-bold text-sm tracking-wider">Biz-Analyzer</span>
+        </div>
+        <button id="mobile-menu-toggle" class="text-white hover:text-teal-400 focus:outline-none transition-colors" aria-label="메뉴 열기">
+            <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+    </header>
+
+    <!-- 사이드바 네비게이션 (PC용 및 모바일 슬라이드 아웃) -->
+    <aside id="sidebar" class="bg-navy-950 text-slate-300 w-64 fixed inset-y-0 left-0 transform -translate-x-full md:translate-x-0 md:relative md:flex flex-col z-40 transition-transform duration-300 ease-in-out shadow-2xl md:shadow-none">
+        <!-- 사이드바 헤더 -->
+        <div class="p-6 border-b border-navy-900 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-navy-800 p-2 rounded-lg text-teal-400">
+                    <i class="fa-solid fa-chart-pie text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-white tracking-tight text-sm">Biz-Analyzer</h1>
+                    <p class="text-xs text-navy-400">경영 진단 & 상권 분석</p>
+                </div>
+            </div>
+            <!-- 모바일 닫기 버튼 -->
+            <button id="mobile-menu-close" class="md:hidden text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- 메뉴 목록 -->
+        <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+            <p class="px-3 text-xxs font-semibold text-navy-400 tracking-wider uppercase mb-2">분석 도구</p>
+            
+            <button data-target="dashboard" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm bg-navy-800 text-white shadow-sm">
+                <i class="fa-solid fa-cube text-base"></i>
+                <span>재무 대시보드</span>
+            </button>
+
+            <button data-target="bep" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm hover:bg-navy-900 hover:text-white">
+                <i class="fa-solid fa-calculator text-base"></i>
+                <span>BEP 시뮬레이터</span>
+            </button>
+
+            <button data-target="district" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm hover:bg-navy-900 hover:text-white">
+                <i class="fa-solid fa-map-location-dot text-base"></i>
+                <span>상권 입지 시뮬레이터</span>
+            </button>
+
+            <p class="px-3 pt-6 text-xxs font-semibold text-navy-400 tracking-wider uppercase mb-2">데이터 입력</p>
+
+            <button data-target="data-management" class="nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm hover:bg-navy-900 hover:text-white">
+                <i class="fa-solid fa-file-invoice-dollar text-base"></i>
+                <span>재무 데이터 관리</span>
+            </button>
+        </nav>
+
+        <!-- 사이드바 푸터 -->
+        <div class="p-4 border-t border-navy-900 text-xs text-navy-400 flex flex-col gap-1">
+            <div class="font-medium text-slate-400">Data-Driven Simulator</div>
+            <div>v1.1.0 • Location-Aware</div>
+            <div class="mt-2 text-[10px] text-navy-500">© 2026 Biz-Analyzer.</div>
+        </div>
+    </aside>
+
+    <!-- 모바일 사이드바 배경 오버레이 -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-30 hidden transition-opacity duration-300"></div>
+
+    <!-- 메인 콘텐츠 영역 -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+        
+        <!-- 탑 바 (PC전용 간이 뷰) -->
+        <header class="hidden md:flex bg-white border-b border-slate-200 h-16 items-center justify-between px-8 shrink-0">
+            <div>
+                <h2 id="page-title" class="text-lg font-bold text-slate-800">재무 대시보드</h2>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    지리 기반 상권 시스템 분석 중
+                </div>
+            </div>
+        </header>
+
+        <!-- 실 콘텐츠 패널 스택 -->
+        <div class="flex-1 p-4 md:p-8 overflow-y-auto">
+            
+            <!-- ================= PAGE 1: DASHBOARD ================= -->
+            <section id="panel-dashboard" class="content-panel space-y-6">
+                <!-- 요약 카드 3종 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- 카드 1: 당월 순이익 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                        <div class="space-y-1">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">최근월 순이익</span>
+                            <div class="flex items-baseline gap-1">
+                                <h3 id="card-net-profit" class="text-2xl font-bold text-slate-800">0원</h3>
+                            </div>
+                            <p id="card-net-profit-sub" class="text-xs text-slate-500">당월 수입 및 지출 기준</p>
+                        </div>
+                        <div class="bg-navy-50 p-4 rounded-xl text-navy-800">
+                            <i class="fa-solid fa-wallet text-2xl"></i>
+                        </div>
+                    </div>
+
+                    <!-- 카드 2: 전월 대비 매출 증감률 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                        <div class="space-y-1">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">전월 대비 매출 변동</span>
+                            <div class="flex items-baseline gap-1">
+                                <h3 id="card-revenue-change" class="text-2xl font-bold text-slate-800">-</h3>
+                            </div>
+                            <p id="card-revenue-change-sub" class="text-xs text-slate-500">전월 데이터 대비 상승률</p>
+                        </div>
+                        <div id="card-revenue-icon-container" class="bg-slate-50 p-4 rounded-xl text-slate-500">
+                            <i id="card-revenue-icon" class="fa-solid fa-arrows-spin text-2xl"></i>
+                        </div>
+                    </div>
+
+                    <!-- 카드 3: 매출 대비 지출 비율 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between">
+                        <div class="space-y-1">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">매출 대비 지출 비중</span>
+                            <div class="flex items-baseline gap-1">
+                                <h3 id="card-expense-ratio" class="text-2xl font-bold text-slate-800">0%</h3>
+                            </div>
+                            <p id="card-expense-ratio-sub" class="text-xs text-slate-500">전체 지출 / 총 매출액</p>
+                        </div>
+                        <div id="card-ratio-icon-container" class="bg-emerald-50 p-4 rounded-xl text-emerald-600">
+                            <i class="fa-solid fa-percent text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 차트 레이아웃 2열 그리드 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- 매출 추이 라인 차트 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-8 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-800">월별 매출 및 영업 이익 추이</h4>
+                                <p class="text-xs text-slate-400">수 개월간의 경영 흐름 추적</p>
+                            </div>
+                            <div class="text-xs font-medium text-slate-500 flex items-center gap-2">
+                                <span class="inline-block w-3 h-1 bg-navy-800 rounded"></span> 매출액
+                                <span class="inline-block w-3 h-1 bg-teal-500 rounded"></span> 순이익
+                            </div>
+                        </div>
+                        <div class="relative w-full h-[300px]">
+                            <canvas id="revenueTrendChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- 지출 비율 원형 차트 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-4 flex flex-col">
+                        <div class="mb-4">
+                            <h4 class="font-bold text-slate-800">지출 구성비 분석</h4>
+                            <p class="text-xs text-slate-400">당월 고정비 및 변동비 상세 비교</p>
+                        </div>
+                        <div class="relative flex-1 flex items-center justify-center min-h-[220px]">
+                            <canvas id="expenseStructureChart"></canvas>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-slate-100 space-y-2">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-500"><i class="fa-solid fa-circle text-navy-800 mr-1.5 text-[8px]"></i>고정비 총액</span>
+                                <span id="summary-fixed-cost" class="font-bold text-slate-800">0원</span>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-500"><i class="fa-solid fa-circle text-teal-400 mr-1.5 text-[8px]"></i>변동비 총액</span>
+                                <span id="summary-variable-cost" class="font-bold text-slate-800">0원</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 경영 종합 진단 리포트 (데이터에 기반한 제안) -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <div class="flex items-center space-x-2.5 mb-4">
+                        <div class="bg-amber-100 text-amber-800 p-2 rounded-lg">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-800">데이터 기반 커스텀 피드백</h4>
+                            <p class="text-xs text-slate-400">현재 입력된 경영 상태를 기초로 자동 생성된 인공지능형 어드바이스</p>
+                        </div>
+                    </div>
+                    <div id="ai-feedback-box" class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                        <!-- 동적으로 메시지가 구성됨 -->
+                        데이터를 입력하시면 맞춤형 경영 진단 의견서가 이곳에 실시간으로 작성됩니다.
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAGE 2: BEP SIMULATOR ================= -->
+            <section id="panel-bep" class="content-panel hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- 입력 및 조작 패널 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-5 space-y-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">손익분기점 (BEP) 설정</h3>
+                            <p class="text-xs text-slate-400">고정비와 마진율에 따라 필요한 최소 매출액을 실시간으로 추적합니다.</p>
+                        </div>
+
+                        <!-- 현재 기본 수치 확인용 정보 -->
+                        <div class="bg-slate-50 p-4 rounded-xl space-y-2.5">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-500">현재 시뮬레이션 고정비</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span id="bep-fixed-cost-label" class="font-semibold text-slate-800">0원</span>
+                                    <button id="btn-edit-bep-fixed" class="text-navy-600 hover:text-navy-800 text-xs" title="임의 고정비 편집">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- 실시간 편집 전용 입력 래퍼 (숨김처리 가능) -->
+                            <div id="bep-fixed-input-container" class="hidden pb-2">
+                                <div class="relative rounded-lg shadow-sm">
+                                    <input type="number" id="bep-fixed-input-field" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-navy-800" placeholder="수기 임대료/고정비 입력">
+                                    <span class="absolute inset-y-0 right-3 flex items-center text-slate-400 text-xxs">원</span>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-500">현재 기준 평균 변동비율</span>
+                                <span id="bep-variable-rate-label" class="font-semibold text-slate-800">0%</span>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-500">한계 마진율 (수익성)</span>
+                                <span id="bep-margin-rate-label" class="font-semibold text-emerald-600">0%</span>
+                            </div>
+                        </div>
+
+                        <!-- 실시간 목표 이익 드래그 -->
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <label for="target-profit-range" class="block text-sm font-semibold text-slate-700">목표 월간 순이익 설정</label>
+                                <span id="target-profit-display" class="text-base font-bold text-navy-800">0원</span>
+                            </div>
+                            <input type="range" id="target-profit-range" min="0" max="30000000" step="500000" value="3000000" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-navy-800">
+                            <div class="flex justify-between text-[10px] text-slate-400">
+                                <span>0원</span>
+                                <span>1,500만원</span>
+                                <span>3,000만원</span>
+                            </div>
+                        </div>
+
+                        <!-- 부가 시뮬레이터 인자 입력 (평균 객단가) -->
+                        <div class="space-y-2">
+                            <label for="bep-average-ticket" class="block text-sm font-semibold text-slate-700">고객당 평균 결제금액 (객단가)</label>
+                            <div class="relative rounded-xl shadow-sm">
+                                <input type="number" id="bep-average-ticket" min="1000" max="1000000" step="500" value="15000" class="w-full pl-4 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-navy-800 focus:outline-none transition-all text-sm font-semibold">
+                                <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                                    <span class="text-slate-400 text-xs">원</span>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-400">설정 시 달성하기 위한 구체적인 월간 목표 판매수량(고객수)이 산출됩니다.</p>
+                        </div>
+                    </div>
+
+                    <!-- 역산 리포트 및 상세 게이지 카드 -->
+                    <div class="lg:col-span-7 flex flex-col gap-6">
+                        
+                        <!-- 메인 계산 보드 -->
+                        <div class="bg-gradient-to-br from-navy-900 to-navy-950 text-white p-8 rounded-2xl shadow-xl flex flex-col justify-between relative overflow-hidden flex-1">
+                            <div class="absolute -right-16 -bottom-16 w-48 h-48 bg-navy-800/30 rounded-full blur-2xl"></div>
+                            <div class="absolute -left-16 -top-16 w-48 h-48 bg-teal-500/10 rounded-full blur-2xl"></div>
+
+                            <div class="z-10">
+                                <span class="bg-teal-500/15 text-teal-400 text-xs px-3 py-1 rounded-full font-medium tracking-wide">경영 목표 시뮬레이터</span>
+                                <h4 class="text-2xl font-bold mt-3 mb-1">손익 계산 분석서</h4>
+                                <p class="text-xs text-navy-200">목표 달성을 위해 필요한 매출 조건표</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-8 z-10">
+                                <!-- 손익분기점 최소 매출 -->
+                                <div class="border-l-4 border-amber-400 pl-4 py-1">
+                                    <p class="text-xs text-navy-300">최소 손익분기점(BEP) 매출액</p>
+                                    <h5 id="bep-calculated-sales" class="text-2xl font-bold text-amber-300 mt-1">0원</h5>
+                                    <p class="text-[11px] text-navy-400 mt-0.5">이하일 경우 적자 구조입니다.</p>
+                                </div>
+                                <!-- 목표 도달 매출 -->
+                                <div class="border-l-4 border-teal-400 pl-4 py-1">
+                                    <p class="text-xs text-navy-300">목표 달성 필요 매출액</p>
+                                    <h5 id="bep-target-sales" class="text-2xl font-bold text-teal-300 mt-1">0원</h5>
+                                    <p class="text-[11px] text-navy-400 mt-0.5">설정 순이익 도달 가능선입니다.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-navy-900/50 p-4 rounded-xl border border-navy-800/80 z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div>
+                                    <p class="text-xs text-navy-300">일간 평균 달성 과제</p>
+                                    <div class="flex items-baseline gap-1 mt-1">
+                                        <span class="text-[11px] text-navy-400">하루 매출</span>
+                                        <span id="bep-daily-sales" class="font-bold text-white text-base">0원</span>
+                                        <span class="text-[11px] text-navy-400 ml-2">하루 고객</span>
+                                        <span id="bep-daily-customers" class="font-bold text-white text-base">0명</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-navy-300">월간 총 목표 판매량</p>
+                                    <h6 id="bep-monthly-customers" class="text-lg font-bold text-teal-300">약 0건 / 월</h6>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 가이드라인 설명 카드 -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                            <h5 class="font-bold text-slate-800 mb-2"><i class="fa-solid fa-graduation-cap text-navy-800 mr-2"></i>손익 분석 공식 안내</h5>
+                            <div class="text-xs text-slate-500 leading-relaxed space-y-1">
+                                <p>• <strong>한계마진율(%)</strong> = (총 매출액 - 변동비) / 총 매출액 × 100</p>
+                                <p>• <strong>손익분기 매출액</strong> = 고정비 / 한계마진율</p>
+                                <p>• <strong>목표매출액</strong> = (고정비 + 목표 순이익) / 한계마진율</p>
+                                <p class="text-[11px] text-slate-400 mt-2">※ 변동비율이 높을수록(예: 원자재, 배달료 상승) 마진율이 낮아져 손익분기점에 도달하기 위해 훨씬 더 많은 매출을 달성해야 합니다.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAGE 3: DISTRICT SIMULATOR ================= -->
+            <section id="panel-district" class="content-panel hidden space-y-6">
+                <!-- 상단 설명 및 업종/유동인구 선택 카드 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-4 space-y-5">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">지리 상권 입지 시뮬레이터</h3>
+                            <p class="text-xs text-slate-400">대한민국 핵심 주요 실 상권을 설정하여, 평균 입지 임대료 및 인구 통계를 조합 진단합니다.</p>
+                        </div>
+
+                        <!-- 실제 상권 구역 선택 -->
+                        <div class="space-y-2">
+                            <label for="district-location" class="block text-sm font-semibold text-slate-700">대상 핵심 상권 선택</label>
+                            <select id="district-location" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:bg-white focus:ring-2 focus:ring-navy-800 focus:outline-none transition-all text-sm font-medium">
+                                <option value="gangnam">서울특별시 강남역 (오피스 복합 초대형 상권)</option>
+                                <option value="hongdae">서울특별시 홍대/합정 (문화/예술 젊은층 집객 상권)</option>
+                                <option value="seongsu">서울특별시 성수동 (트렌디 팝업/F&B 신흥 성지)</option>
+                                <option value="yeouido">서울특별시 여의도 (금융 오피스 고밀도 주중 상권)</option>
+                                <option value="daehakro">서울특별시 대학로/혜화 (연극/대학생 문화 중심지)</option>
+                                <option value="residential">일반 배후 주거단지 골목상권 (생활 밀착형)</option>
+                            </select>
+                        </div>
+
+                        <!-- 업종 선택 -->
+                        <div class="space-y-2">
+                            <label for="district-industry" class="block text-sm font-semibold text-slate-700">창업/운영 예정 업종</label>
+                            <select id="district-industry" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:bg-white focus:ring-2 focus:ring-navy-800 focus:outline-none transition-all text-sm font-medium">
+                                <option value="cafe">카페 및 제과점</option>
+                                <option value="korean-food">한식 일반 음식점</option>
+                                <option value="fastfood">양식/패스트푸드</option>
+                                <option value="retail">화장품 및 의류 소매업</option>
+                                <option value="hair">뷰티/미용 서비스업</option>
+                            </select>
+                        </div>
+
+                        <!-- 선택된 지리 정보 실시간 요약 카드 -->
+                        <div class="bg-navy-50/80 p-4 rounded-xl border border-navy-100 space-y-2.5 text-xs text-slate-600">
+                            <h5 class="font-bold text-navy-800 flex items-center gap-1">
+                                <i class="fa-solid fa-circle-info"></i> 해당 지역 입지 표준 통계
+                            </h5>
+                            <div class="flex justify-between">
+                                <span>평균 월 고정 임대료</span>
+                                <span id="loc-avg-rent" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>월 평균 총 유동인구</span>
+                                <span id="loc-avg-population" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>표준 점포 권리금 수준</span>
+                                <span id="loc-avg-premium" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <!-- 입지 임대료 적용 버튼 -->
+                            <button id="btn-apply-rent-to-bep" class="w-full mt-2 bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-3 rounded-lg text-[11px] transition-all flex items-center justify-center gap-1 shadow-sm">
+                                <i class="fa-solid fa-circle-arrow-right"></i>
+                                이 지역 평균 임대료를 BEP 고정비에 적용
+                            </button>
+                        </div>
+
+                        <button id="btn-run-district-sim" class="w-full bg-navy-800 hover:bg-navy-900 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            선택 입지 시뮬레이션 분석
+                        </button>
+                    </div>
+
+                    <!-- 분석 결과 리포트 패널 -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-8 space-y-6">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-800">지리 기반 정밀 리스크 진단서</h4>
+                                <p class="text-xs text-slate-400">지리적 상권 특성과 업종 마진율을 조합한 최종 예측</p>
+                            </div>
+                            <span id="district-result-badge" class="bg-emerald-100 text-emerald-800 text-xs px-3 py-1 rounded-full font-bold">진단 대기</span>
+                        </div>
+
+                        <!-- 3구역 시각 게이지와 수치화 카드 -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            
+                            <div class="bg-slate-50 p-4 rounded-xl space-y-1">
+                                <span class="text-[10px] font-semibold text-slate-400 uppercase">해당 지역 예상 매출 범위</span>
+                                <h5 id="district-est-sales" class="text-base font-bold text-navy-800">-</h5>
+                                <p class="text-[10px] text-slate-400">전환율 및 내점 확률 환산</p>
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl space-y-1">
+                                <span class="text-[10px] font-semibold text-slate-400 uppercase">예상 생존 위험도</span>
+                                <h5 id="district-risk-level" class="text-base font-bold text-slate-800">-</h5>
+                                <p id="district-risk-desc" class="text-[10px] text-slate-400">경쟁 밀도 기반 비교치</p>
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl space-y-1">
+                                <span class="text-[10px] font-semibold text-slate-400 uppercase">추정 목표 방문 고객수</span>
+                                <h5 id="district-est-visits" class="text-base font-bold text-navy-800">-</h5>
+                                <p class="text-[10px] text-slate-400">유동인구 대비 내점수</p>
+                            </div>
+                        </div>
+
+                        <!-- 비주얼 다이얼 게이지 바 -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center text-xs font-semibold">
+                                <span class="text-slate-600">지리적 입지 안정성 종합 스코어</span>
+                                <span id="district-score-num" class="text-navy-800">0점 / 100점</span>
+                            </div>
+                            <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden flex">
+                                <div id="district-score-gauge" class="bg-gradient-to-r from-teal-400 to-navy-800 h-full w-[0%] transition-all duration-700 ease-out"></div>
+                            </div>
+                        </div>
+
+                        <!-- 상권 부가 정보: 요일별 가중치 및 주요 타겟층 그래프 대체 정보 -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="p-4 border border-slate-100 rounded-xl bg-slate-50/50 space-y-2 text-xs">
+                                <h6 class="font-bold text-slate-700"><i class="fa-regular fa-calendar-check text-navy-800 mr-1"></i> 주간 요일별 트래픽 가중치</h6>
+                                <div class="space-y-1.5" id="district-weekly-bar">
+                                    <!-- 주중 / 주말 진행바 표기 -->
+                                    <div class="flex justify-between text-[10px] text-slate-500"><span>주중 (월~금)</span><span id="weight-weekday">0%</span></div>
+                                    <div class="w-full bg-slate-200 h-1.5 rounded-full"><div id="bar-weekday" class="bg-navy-800 h-full rounded-full transition-all duration-500" style="width: 0%"></div></div>
+                                    <div class="flex justify-between text-[10px] text-slate-500"><span>주말 (토~일)</span><span id="weight-weekend">0%</span></div>
+                                    <div class="w-full bg-slate-200 h-1.5 rounded-full"><div id="bar-weekend" class="bg-teal-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div></div>
+                                </div>
+                            </div>
+                            <div class="p-4 border border-slate-100 rounded-xl bg-slate-50/50 space-y-2 text-xs">
+                                <h6 class="font-bold text-slate-700"><i class="fa-solid fa-users text-navy-800 mr-1"></i> 핵심 인구 분석 타겟팅</h6>
+                                <div class="space-y-1" id="district-target-demographics">
+                                    <p class="text-slate-500 flex justify-between"><span>주 연령층:</span> <strong id="dem-age" class="text-slate-800">-</strong></p>
+                                    <p class="text-slate-500 flex justify-between"><span>유형 분류:</span> <strong id="dem-type" class="text-slate-800">-</strong></p>
+                                    <p class="text-slate-500 flex justify-between"><span>평균 체류 시간:</span> <strong id="dem-retention" class="text-slate-800">-</strong></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 상세 분석 종합 서술형 의견서 -->
+                        <div class="bg-navy-50/50 p-5 rounded-xl border border-navy-100">
+                            <h5 class="text-xs font-bold text-navy-800 mb-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-clipboard-check"></i>
+                                입지 환경 종합 소견 및 로컬 마케팅 가이드
+                            </h5>
+                            <p id="district-detailed-feedback" class="text-xs text-slate-600 leading-relaxed">
+                                선택 상권을 결정하고 '입지 시뮬레이션 분석' 버튼을 누르시면, 해당 구역에 지정된 실 표준 임대 정보와 영업 보완 지침서가 이곳에 동적 출력됩니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PAGE 4: DATA MANAGEMENT ================= -->
+            <section id="panel-data-management" class="content-panel hidden space-y-6">
+                <!-- 상단 설명 및 초기화 버튼 -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">재무 데이터 정밀 입력 및 관리</h3>
+                        <p class="text-xs text-slate-400">각 월별로 매출액과 지출 세부 항목들을 입력하십시오. 모든 입력은 실시간 영속 저장소(Local)에 안전하게 소장됩니다.</p>
+                    </div>
+                    <div class="flex gap-2.5 shrink-0">
+                        <button id="btn-add-row" class="bg-navy-800 hover:bg-navy-900 text-white font-semibold py-2 px-4 rounded-xl text-xs transition-colors flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-plus"></i>
+                            새 월 데이터 행 추가
+                        </button>
+                        <button id="btn-reset-all" class="bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold py-2 px-4 rounded-xl text-xs border border-rose-100 transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-trash-can"></i>
+                            데이터 전체 초기화
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 데이터 입력 테이블 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="overflow-x-auto w-full">
+                        <table class="w-full text-left border-collapse min-w-[900px]">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-slate-400 text-xxs font-bold uppercase tracking-wider">
+                                    <th class="px-6 py-4 w-32">과세 월 (Month)</th>
+                                    <th class="px-6 py-4">월 총 매출액 (원)</th>
+                                    <th class="px-6 py-4">고정비 (원) <span class="text-[10px] text-slate-400 font-normal">(임대료/인건비 등)</span></th>
+                                    <th class="px-6 py-4">변동비율 (%) <span class="text-[10px] text-slate-400 font-normal">(원료/배달수수료 비율)</span></th>
+                                    <th class="px-6 py-4">자동 계산 지출 세액</th>
+                                    <th class="px-6 py-4 w-24 text-center">동작</th>
+                                </tr>
+                            </thead>
+                            <tbody id="financial-data-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- JS에서 행 데이터를 동적으로 그림 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 데이터 없을 시 노출 플레이스홀더 -->
+                    <div id="no-data-placeholder" class="hidden py-16 flex flex-col items-center justify-center text-slate-400 space-y-3">
+                        <i class="fa-solid fa-folder-open text-5xl text-slate-300"></i>
+                        <p class="text-sm font-medium">저장된 재무 데이터가 없습니다.</p>
+                        <p class="text-xs text-slate-400">위 버튼을 눌러 첫 재무 기록 데이터를 입력해 보십시오.</p>
+                    </div>
+                </div>
+
+                <!-- 빠른 백업 및 수동 세이브 -->
+                <div class="bg-slate-100 p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <h4 class="text-sm font-bold text-slate-700">로컬 영속 보관 안전 안내</h4>
+                        <p class="text-xs text-slate-500">본 사이트는 서버에 재무 정보를 유출하지 않고 사용자 기기의 내부 브라우저 저장소(LocalStorage)에 철저히 안전하게 보존합니다.</p>
+                    </div>
+                    <button id="btn-manual-save" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl text-xs transition-all shadow-md shrink-0 flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk text-sm"></i>
+                        로컬스토리지 즉시 수동 저장
+                    </button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- JS 스크립트 핵심 로직 -->
+    <script>
+        // ==========================================
+        // 1. 임베디드 및 기본 상태 정보 구성
+        // ==========================================
+        const DEFAULT_FINANCIAL_DATA = [
+            { id: "1", month: "2026-01", revenue: 15000000, fixedCost: 4000000, variableRate: 35 },
+            { id: "2", month: "2026-02", revenue: 18000000, fixedCost: 4100000, variableRate: 33 },
+            { id: "3", month: "2026-03", revenue: 16500000, fixedCost: 4000000, variableRate: 34 },
+            { id: "4", month: "2026-04", revenue: 21000000, fixedCost: 4200000, variableRate: 36 },
+            { id: "5", month: "2026-05", revenue: 24500000, fixedCost: 4300000, variableRate: 32 }
+        ];
+
+        // 서울 시내 대표 상권 지리적 표준 수치 및 통계 데이터베이스
+        const GEOGRAPHIC_DISTRICT_DB = {
+            "gangnam": {
+                name: "강남역 상권",
+                averageRent: 6500000,
+                averagePopulation: 250000,
+                averagePremium: 80000000,
+                weekdayWeight: 75,
+                weekendWeight: 25,
+                ageGroup: "20대 후반 ~ 40대",
+                demType: "화이트칼라 직장인 및 유흥층",
+                retention: "보통 (2~3시간 내외)",
+                description: "대한민국 대표 오피스 및 상업 복합 밀집 지대로, 고정 임대료가 극도로 높지만 안정적인 평일 구매 전환 인프라가 강점입니다."
+            },
+            "hongdae": {
+                name: "홍대/합정 상권",
+                averageRent: 4800000,
+                averagePopulation: 190000,
+                averagePremium: 60000000,
+                weekdayWeight: 40,
+                weekendWeight: 60,
+                ageGroup: "10대 후반 ~ 20대 후반",
+                demType: "학생, 예술가, 트렌드 세터, 외국인",
+                retention: "높음 (4시간 이상)",
+                description: "주말 집객 집중도가 높은 문화 상권으로 개성 넘치는 공간 연출이 중요합니다. 평일 야간 매출 활성화 장치가 필수적입니다."
+            },
+            "seongsu": {
+                name: "성수동 상권",
+                averageRent: 5200000,
+                averagePopulation: 150000,
+                averagePremium: 75000000,
+                weekdayWeight: 55,
+                weekendWeight: 45,
+                ageGroup: "20대 ~ 30대 초반",
+                demType: "팝업스토어 탐방객, 디자인 업종",
+                retention: "높음 (3~4시간)",
+                description: "가장 역동적인 복합 문화공간 클러스터로 바이럴 마케팅 효율이 매우 뛰어난 반면 임대 비용 상승율이 가파른 리스크가 있습니다."
+            },
+            "yeouido": {
+                name: "여의도 금융지구",
+                averageRent: 7000000,
+                averagePopulation: 165000,
+                averagePremium: 90000000,
+                weekdayWeight: 85,
+                weekendWeight: 15,
+                ageGroup: "30대 ~ 50대",
+                demType: "고소득 금융/IT 직장인 대다수",
+                retention: "낮음 (식사 시간 집중)",
+                description: "주중 런치 회전율과 법인 회식 접대가 주 동력입니다. 주말 및 휴일 '공동화 현상'에 대처 가능한 영업비용 설계가 요구됩니다."
+            },
+            "daehakro": {
+                name: "대학로/혜화 상권",
+                averageRent: 3500000,
+                averagePopulation: 95000,
+                averagePremium: 40000000,
+                weekdayWeight: 50,
+                weekendWeight: 50,
+                ageGroup: "10대 후반 ~ 20대 중반",
+                demType: "대학생, 연극 관람객, 커플층",
+                retention: "보통 (2.5시간)",
+                description: "소비력이 비교적 균등하며 안정적이지만 높은 객단가를 타겟하기 보다는 가성비 중심의 패키지 연출이 유리합니다."
+            },
+            "residential": {
+                name: "주거 배후지 골목상권",
+                averageRent: 1800000,
+                averagePopulation: 35000,
+                averagePremium: 15000000,
+                weekdayWeight: 60,
+                weekendWeight: 40,
+                ageGroup: "전연령 (유아동 및 시니어 포함)",
+                demType: "동네 거주민 및 단골 중심",
+                retention: "다양함",
+                description: "유동은 작으나 고정 보증금과 임대료 리스크가 초저가 수준입니다. 밀착 친절 서비스와 동네 배달권 장악이 장기 생존의 법칙입니다."
+            }
+        };
+
+        // 업종 데이터베이스
+        const DISTRICT_MOCK_DATA = {
+            "cafe": {
+                name: "카페 및 제과점",
+                averageTicket: 6500,
+                baseRates: {
+                    high: { salesRange: [18000000, 28000000], risk: "안전", visits: [2700, 4300], score: 85, feedback: "유동인구 혜택을 톡톡히 받습니다. 단, 강남/성수 같은 고임대 구역은 객단가가 낮아 테이블 회전율을 최대로 올려야 고정비 회수가 가능합니다." },
+                    medium: { salesRange: [10000000, 15000000], risk: "보통", visits: [1500, 2300], score: 65, feedback: "단골 유치 중심의 꾸준한 형태입니다. 배달과 병행하여 시간당 평균 단가를 올리는 것이 좋습니다." },
+                    low: { salesRange: [4000000, 7500000], risk: "위험", visits: [600, 1100], score: 35, feedback: "일반 영업으로는 월세 보전에 고전할 수 있습니다. 온라인 배송이나 단일 목적 특화 매장 형태로 개조해야 합니다." }
+                }
+            },
+            "korean-food": {
+                name: "한식 일반 음식점",
+                averageTicket: 12000,
+                baseRates: {
+                    high: { salesRange: [35000000, 60000000], risk: "안전", visits: [2900, 5000], score: 92, feedback: "식사 목적 유입이 탁월합니다. 식사 피크 시간대의 테이블 활용도 극대화와 메뉴 간소화를 추천드립니다." },
+                    medium: { salesRange: [20000000, 32000000], risk: "보통", visits: [1600, 2600], score: 72, feedback: "안정적인 가족 및 단체 타겟입니다. 가성비 좋은 세트메뉴와 패밀리 주차 혜택을 강조하세요." },
+                    low: { salesRange: [8000000, 15000000], risk: "주의", visits: [600, 1200], score: 48, feedback: "인근 경쟁지와의 싸움이 중요합니다. 지역 맘카페나 로컬 마케팅 수단 확립이 선결 과제입니다." }
+                }
+            },
+            "fastfood": {
+                name: "양식/패스트푸드",
+                averageTicket: 9500,
+                baseRates: {
+                    high: { salesRange: [28000000, 45000000], risk: "안전", visits: [2900, 4700], score: 88, feedback: "젊은 유입층 중심입니다. 키오스크를 도입하고 배달 수수료 효율이 우수한 자체 배달 채널을 개설하십시오." },
+                    medium: { salesRange: [15000000, 24000000], risk: "보통", visits: [1500, 2500], score: 68, feedback: "주위 유사업종 단가 인하 경쟁 조짐이 있습니다. 품질 우위 기반의 차별화 마케팅에 투자하십시오." },
+                    low: { salesRange: [5000000, 10000000], risk: "위험", visits: [500, 1000], score: 38, feedback: "유동 부족으로 1인 매장 최적화 운영이 필요합니다. 고정 부서 경비를 줄여야 순수익을 겨우 사수할 수 있습니다." }
+                }
+            },
+            "retail": {
+                name: "화장품 및 의류 소매업",
+                averageTicket: 25000,
+                baseRates: {
+                    high: { salesRange: [40000000, 70000000], risk: "안전", visits: [1600, 2800], score: 90, feedback: "충동 쇼핑과 쇼룸 역할 연계가 잘 정착된 상권입니다. 주 고객층과의 직접 소통 마케팅을 촉진시키십시오." },
+                    medium: { salesRange: [18000000, 30000000], risk: "주의", visits: [700, 1200], score: 55, feedback: "온라인 쇼핑 이탈율 방어를 위해 모바일 사전 예약 및 매장 수령 픽업 시스템을 결합하십시오." },
+                    low: { salesRange: [6000000, 12000000], risk: "위험", visits: [200, 480], score: 30, feedback: "매장 유지 실효성이 떨어집니다. 당장 스마트스토어/쿠팡 등 디지털 소매 판매 비율을 80% 이상으로 전환하십시오." }
+                }
+            },
+            "hair": {
+                name: "뷰티/미용 서비스업",
+                averageTicket: 45000,
+                baseRates: {
+                    high: { salesRange: [22000000, 35000000], risk: "안전", visits: [480, 770], score: 86, feedback: "객단가가 높은 고급 헤어스파 등 부가서비스 시술 도입이 좋습니다. 소셜미디어를 통한 포트폴리오 연출이 생명입니다." },
+                    medium: { salesRange: [12000000, 19000000], risk: "보통", visits: [260, 420], score: 70, feedback: "단골 재방문 주기를 철저하게 단축시켜야 이익이 늘어납니다. 멤버십 선결제권 유도를 적극 실행하십시오." },
+                    low: { salesRange: [4000000, 8000000], risk: "주의", visits: [80, 170], score: 45, feedback: "매출 볼륨 증가가 더딜 수 있습니다. 일대일 맞춤 예약제로 고정적인 동네 세그먼트를 묶어두는 밀착 정책이 유용합니다." }
+                }
+            }
+        };
+
+        let financialData = [];
+        let revenueTrendChart = null;
+        let expenseStructureChart = null;
+        let overrideFixedCost = null; // BEP 시뮬레이터에서 수기 입력했거나 상권 임대료를 이식한 고정비 캐시값
+
+        // ==========================================
+        // 2. 도우미 및 공통 기능 유틸리티 함수
+        // ==========================================
+        function formatWon(val) {
+            return new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' }).format(val).replace('₩', '') + '원';
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-navy-800 text-white'
+            };
+
+            toast.className = `${colors[type] || colors.success} text-xs font-semibold px-5 py-3.5 rounded-xl shadow-lg flex items-center gap-2 transform translate-y-2 opacity-0 transition-all duration-300 pointer-events-auto`;
+            
+            let icon = '<i class="fa-solid fa-circle-check"></i>';
+            if(type === 'error') icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            else if(type === 'info') icon = '<i class="fa-solid fa-circle-info"></i>';
+
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        function loadStorageData() {
+            const raw = localStorage.getItem('biz_financial_data');
+            if (raw) {
+                try {
+                    financialData = JSON.parse(raw);
+                } catch(e) {
+                    financialData = [...DEFAULT_FINANCIAL_DATA];
+                }
+            } else {
+                financialData = [...DEFAULT_FINANCIAL_DATA];
+                localStorage.setItem('biz_financial_data', JSON.stringify(financialData));
+            }
+        }
+
+        function saveStorageData() {
+            localStorage.setItem('biz_financial_data', JSON.stringify(financialData));
+            updateDashboardUI();
+            updateBepUI();
+        }
+
+        // ==========================================
+        // 3. 차트 제어 (Chart.js 라이브러리 핸들러)
+        // ==========================================
+        function initCharts() {
+            Chart.defaults.font.family = "'Inter', 'Noto Sans KR', sans-serif";
+            Chart.defaults.font.size = 11;
+            Chart.defaults.color = '#94a3b8';
+
+            const ctxLine = document.getElementById('revenueTrendChart').getContext('2d');
+            revenueTrendChart = new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '월 총 매출액',
+                            data: [],
+                            borderColor: '#1e3a8a',
+                            backgroundColor: 'rgba(30, 58, 138, 0.05)',
+                            borderWidth: 2.5,
+                            tension: 0.35,
+                            fill: true,
+                            pointBackgroundColor: '#1e3a8a',
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: '영업 순이익',
+                            data: [],
+                            borderColor: '#0d9488',
+                            backgroundColor: 'rgba(13, 148, 136, 0.05)',
+                            borderWidth: 2.5,
+                            tension: 0.35,
+                            fill: true,
+                            pointBackgroundColor: '#0d9488',
+                            pointHoverRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                callback: function(value) {
+                                    return (value / 10000) + '만';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            const ctxDoughnut = document.getElementById('expenseStructureChart').getContext('2d');
+            expenseStructureChart = new Chart(ctxDoughnut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['고정비', '변동비'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: ['#1e3a8a', '#2dd4bf'],
+                        borderWidth: 2,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 10,
+                                padding: 15,
+                                color: '#475569'
+                            }
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. 비즈니스 로직 및 화면 렌더러
+        // ==========================================
+
+        function updateDashboardUI() {
+            if (!financialData || financialData.length === 0) {
+                document.getElementById('card-net-profit').innerText = '0원';
+                document.getElementById('card-revenue-change').innerText = '데이터 없음';
+                document.getElementById('card-expense-ratio').innerText = '0%';
+                
+                revenueTrendChart.data.labels = [];
+                revenueTrendChart.data.datasets[0].data = [];
+                revenueTrendChart.data.datasets[1].data = [];
+                revenueTrendChart.update();
+
+                expenseStructureChart.data.datasets[0].data = [0, 0];
+                expenseStructureChart.update();
+
+                document.getElementById('summary-fixed-cost').innerText = '0원';
+                document.getElementById('summary-variable-cost').innerText = '0원';
+                
+                document.getElementById('ai-feedback-box').innerHTML = `
+                    <p class="text-slate-400 text-center py-6 italic">
+                        <i class="fa-solid fa-circle-info mr-1"></i> 현재 입력된 월별 경영 데이터가 존재하지 않습니다. '재무 데이터 관리' 메뉴에서 행을 추가하여 재무 기록 작성을 시작하십시오.
+                    </p>
+                `;
+                return;
+            }
+
+            const sortedData = [...financialData].sort((a, b) => a.month.localeCompare(b.month));
+            const latestIndex = sortedData.length - 1;
+            const latest = sortedData[latestIndex];
+
+            const calculatedVariable = latest.revenue * (latest.variableRate / 100);
+            const totalExpense = latest.fixedCost + calculatedVariable;
+            const latestNetProfit = latest.revenue - totalExpense;
+
+            const cardProfit = document.getElementById('card-net-profit');
+            cardProfit.innerText = formatWon(latestNetProfit);
+            if (latestNetProfit >= 0) {
+                cardProfit.className = "text-2xl font-bold text-slate-800";
+            } else {
+                cardProfit.className = "text-2xl font-bold text-rose-600";
+            }
+
+            let changePercentText = '-';
+            let changeIconHtml = '<i class="fa-solid fa-minus text-2xl"></i>';
+            let changeBgClass = "bg-slate-50 text-slate-500";
+
+            if (sortedData.length > 1) {
+                const prev = sortedData[latestIndex - 1];
+                if (prev.revenue > 0) {
+                    const pct = ((latest.revenue - prev.revenue) / prev.revenue) * 100;
+                    changePercentText = (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%';
+                    
+                    if (pct > 0) {
+                        changeIconHtml = '<i class="fa-solid fa-arrow-trend-up text-2xl"></i>';
+                        changeBgClass = "bg-emerald-50 text-emerald-600";
+                    } else if (pct < 0) {
+                        changeIconHtml = '<i class="fa-solid fa-arrow-trend-down text-2xl"></i>';
+                        changeBgClass = "bg-rose-50 text-rose-600";
+                    }
+                }
+            }
+            document.getElementById('card-revenue-change').innerText = changePercentText;
+            const iconContainer = document.getElementById('card-revenue-icon-container');
+            iconContainer.className = `${changeBgClass} p-4 rounded-xl`;
+            iconContainer.innerHTML = changeIconHtml;
+
+            const expenseRatio = latest.revenue > 0 ? (totalExpense / latest.revenue) * 100 : 0;
+            document.getElementById('card-expense-ratio').innerText = expenseRatio.toFixed(1) + '%';
+            
+            const ratioContainer = document.getElementById('card-ratio-icon-container');
+            if (expenseRatio < 70) {
+                ratioContainer.className = "bg-emerald-50 text-emerald-600 p-4 rounded-xl";
+            } else if (expenseRatio >= 70 && expenseRatio <= 90) {
+                ratioContainer.className = "bg-amber-50 text-amber-600 p-4 rounded-xl";
+            } else {
+                ratioContainer.className = "bg-rose-50 text-rose-600 p-4 rounded-xl";
+            }
+
+            revenueTrendChart.data.labels = sortedData.map(d => d.month);
+            revenueTrendChart.data.datasets[0].data = sortedData.map(d => d.revenue);
+            
+            const netProfitsArray = sortedData.map(d => {
+                const vExp = d.revenue * (d.variableRate / 100);
+                return d.revenue - d.fixedCost - vExp;
+            });
+            revenueTrendChart.data.datasets[1].data = netProfitsArray;
+            revenueTrendChart.update();
+
+            expenseStructureChart.data.datasets[0].data = [latest.fixedCost, calculatedVariable];
+            expenseStructureChart.update();
+
+            document.getElementById('summary-fixed-cost').innerText = formatWon(latest.fixedCost);
+            document.getElementById('summary-variable-cost').innerText = formatWon(calculatedVariable);
+
+            generateAIFeedback(latest, latestNetProfit, expenseRatio);
+        }
+
+        function generateAIFeedback(latest, latestNetProfit, expenseRatio) {
+            const feedbackBox = document.getElementById('ai-feedback-box');
+            let feedbackHtml = '';
+
+            const formatMonth = latest.month.split('-')[1] + "월";
+
+            if (latestNetProfit > 5000000) {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-500 mt-1"><i class="fa-solid fa-circle-check"></i></span>
+                        <p><strong>우수한 순수익 달성:</strong> ${formatMonth} 순이익이 약 ${formatWon(latestNetProfit)}에 도달하여 매우 양호한 상태입니다. 현재의 영업 형태 및 영업 마진율이 견고함을 의미합니다.</p>
+                    </div>
+                `;
+            } else if (latestNetProfit > 0) {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-amber-500 mt-1"><i class="fa-solid fa-circle-exclamation"></i></span>
+                        <p><strong>흑자 유지 중이나 마진 주의:</strong> 순이익(${formatWon(latestNetProfit)})은 발생하고 있으나 예기치 못한 원자재 상승에 노출 시 적자 전환 가능성이 있습니다. 변동비 항목을 점검하십시오.</p>
+                    </div>
+                `;
+            } else {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-rose-500 mt-1"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                        <p class="text-rose-700 font-medium"><strong>영업 순적자 위험 단계:</strong> 현재 고정비(${formatWon(latest.fixedCost)}) 및 변동비 비율(${latest.variableRate}%) 압박으로 인해 적자를 기록하고 있습니다. 비용의 최적화 조치가 긴급히 권장됩니다.</p>
+                    </div>
+                `;
+            }
+
+            if (expenseRatio > 85) {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-rose-500 mt-1"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                        <p><strong>비효율적인 비용 배분:</strong> 총 매출의 ${expenseRatio.toFixed(1)}%가 제비용으로 소모되고 있습니다. 일반적으로 자영업의 이상적 지출 비율은 70% 이하입니다. 고정적인 인건비 조정 혹은 원재료 수입선 다변화가 강력히 제안됩니다.</p>
+                    </div>
+                `;
+            } else {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-500 mt-1"><i class="fa-solid fa-circle-check"></i></span>
+                        <p><strong>비용 효율성 입증:</strong> 매출액 대비 지출 비율이 ${expenseRatio.toFixed(1)}%로 안정적 자금 운용의 마지노선 이내에 잘 묶여 있습니다. 남은 현금 흐름을 마케팅 강화나 핵심 부지 재투자에 가용하기 유용한 환경입니다.</p>
+                    </div>
+                `;
+            }
+
+            if (latest.variableRate > 40) {
+                feedbackHtml += `
+                    <div class="flex items-start gap-2">
+                        <span class="text-amber-500 mt-1"><i class="fa-solid fa-circle-exclamation"></i></span>
+                        <p><strong>높은 한계 변동비 점검 요망:</strong> 변동비율이 ${latest.variableRate}%로 임계치보다 높은 편입니다. 배달 대행 수수료, 수수료 결제 모듈, 혹은 부재료 도매 비용의 인하를 위한 협상이 필요한 주기입니다.</p>
+                    </div>
+                `;
+            }
+
+            feedbackBox.innerHTML = feedbackHtml;
+        }
+
+        // 4.2 BEP 시뮬레이터 실시간 계산
+        function updateBepUI() {
+            let latestFixedCost = 4500000;
+            let latestVariableRate = 35;
+
+            if (financialData && financialData.length > 0) {
+                const sorted = [...financialData].sort((a, b) => a.month.localeCompare(b.month));
+                const latest = sorted[sorted.length - 1];
+                latestFixedCost = latest.fixedCost;
+                latestVariableRate = latest.variableRate;
+            }
+
+            // 외부 고정비 덮어쓰기 값(임대료 이식)이 있다면 적용
+            if (overrideFixedCost !== null) {
+                latestFixedCost = overrideFixedCost;
+            }
+
+            const marginRate = 100 - latestVariableRate;
+
+            document.getElementById('bep-fixed-cost-label').innerText = formatWon(latestFixedCost);
+            document.getElementById('bep-fixed-input-field').value = latestFixedCost;
+            document.getElementById('bep-variable-rate-label').innerText = latestVariableRate + '%';
+            document.getElementById('bep-margin-rate-label').innerText = marginRate + '%';
+
+            const rangeInput = document.getElementById('target-profit-range');
+            const targetProfit = parseFloat(rangeInput.value);
+            document.getElementById('target-profit-display').innerText = formatWon(targetProfit);
+
+            const marginFraction = marginRate / 100;
+
+            let bepSales = 0;
+            let targetSales = 0;
+
+            if (marginFraction > 0) {
+                bepSales = latestFixedCost / marginFraction;
+                targetSales = (latestFixedCost + targetProfit) / marginFraction;
+            }
+
+            document.getElementById('bep-calculated-sales').innerText = formatWon(Math.round(bepSales));
+            document.getElementById('bep-target-sales').innerText = formatWon(Math.round(targetSales));
+
+            const ticketPriceInput = document.getElementById('bep-average-ticket');
+            let ticketPrice = parseFloat(ticketPriceInput.value);
+            if (isNaN(ticketPrice) || ticketPrice <= 0) ticketPrice = 15000;
+
+            const monthlyCustomers = Math.ceil(targetSales / ticketPrice);
+            document.getElementById('bep-monthly-customers').innerText = `약 ${monthlyCustomers.toLocaleString()}건 / 월`;
+
+            const dailySales = Math.round(targetSales / 30.4);
+            const dailyCustomers = Math.ceil(monthlyCustomers / 30.4);
+            document.getElementById('bep-daily-sales').innerText = formatWon(dailySales);
+            document.getElementById('bep-daily-customers').innerText = `${dailyCustomers}명`;
+        }
+
+        // 상권 입지 데이터 요약 렌더링
+        function updateSelectedLocationSummary() {
+            const locKey = document.getElementById('district-location').value;
+            const geoData = GEOGRAPHIC_DISTRICT_DB[locKey];
+            if (!geoData) return;
+
+            document.getElementById('loc-avg-rent').innerText = formatWon(geoData.averageRent);
+            document.getElementById('loc-avg-population').innerText = `월 약 ${geoData.averagePopulation.toLocaleString()}명`;
+            document.getElementById('loc-avg-premium').innerText = formatWon(geoData.averagePremium);
+        }
+
+        // 4.3 상권 시뮬레이터 실행 로직
+        function runDistrictSimulation() {
+            const locKey = document.getElementById('district-location').value;
+            const industryKey = document.getElementById('district-industry').value;
+
+            const geoData = GEOGRAPHIC_DISTRICT_DB[locKey];
+            const industryModel = DISTRICT_MOCK_DATA[industryKey];
+            
+            if (!geoData || !industryModel) return;
+
+            // 유동인구 단계 정의 (강남, 여의도는 상급 / 성수, 홍대는 중상급 / 대학로는 보통 / 골목은 약함)
+            let riskLevelKey = 'medium';
+            if (geoData.averagePopulation >= 200000) {
+                riskLevelKey = 'high';
+            } else if (geoData.averagePopulation < 50000) {
+                riskLevelKey = 'low';
+            }
+
+            const resData = industryModel.baseRates[riskLevelKey];
+            if (!resData) return;
+
+            // 다이얼 스코어 이펙트 활성화
+            const gauge = document.getElementById('district-score-gauge');
+            const scoreNum = document.getElementById('district-score-num');
+            
+            gauge.style.width = '0%';
+            scoreNum.innerText = '0점 / 100점';
+
+            // 보정 점수 계산: 임대비가 너무 비싸면 입지 점수 감점 조치 추가 (자체 피드백 요소)
+            let calculatedScore = resData.score;
+            if (geoData.averageRent > 5000000) {
+                calculatedScore -= 8; // 임대비 압박 보정
+            }
+
+            setTimeout(() => {
+                gauge.style.width = `${calculatedScore}%`;
+                scoreNum.innerText = `${calculatedScore}점 / 100점`;
+            }, 100);
+
+            // 매출 텍스트 및 상세 요인 (임대 비율 보정을 가미한 예상 매출 범위)
+            const minSales = formatWon(resData.salesRange[0]);
+            const maxSales = formatWon(resData.salesRange[1]);
+            document.getElementById('district-est-sales').innerText = `${minSales} ~ ${maxSales}`;
+            
+            // 위험 등급 색상 보정
+            document.getElementById('district-risk-level').innerText = resData.risk;
+            const rBadge = document.getElementById('district-result-badge');
+            rBadge.innerText = geoData.name + " (" + resData.risk + " 위험도)";
+            
+            if (resData.risk === '안전') {
+                rBadge.className = "bg-emerald-100 text-emerald-800 text-xs px-3 py-1 rounded-full font-bold";
+                document.getElementById('district-risk-level').className = "text-base font-bold text-emerald-600";
+            } else if (resData.risk === '보통' || resData.risk === '주의') {
+                rBadge.className = "bg-amber-100 text-amber-800 text-xs px-3 py-1 rounded-full font-bold";
+                document.getElementById('district-risk-level').className = "text-base font-bold text-amber-500";
+            } else {
+                rBadge.className = "bg-rose-100 text-rose-800 text-xs px-3 py-1 rounded-full font-bold";
+                document.getElementById('district-risk-level').className = "text-base font-bold text-rose-600";
+            }
+
+            const minV = Math.round(resData.visits[0] * (geoData.averagePopulation / 150000));
+            const maxV = Math.round(resData.visits[1] * (geoData.averagePopulation / 150000));
+            document.getElementById('district-est-visits').innerText = `약 ${minV.toLocaleString()} ~ ${maxV.toLocaleString()}명`;
+
+            // 가중치 프로그래스바 처리
+            document.getElementById('weight-weekday').innerText = geoData.weekdayWeight + "%";
+            document.getElementById('weight-weekend').innerText = geoData.weekendWeight + "%";
+            document.getElementById('bar-weekday').style.width = geoData.weekdayWeight + "%";
+            document.getElementById('bar-weekend').style.width = geoData.weekendWeight + "%";
+
+            // 타겟층 요약 교체
+            document.getElementById('dem-age').innerText = geoData.ageGroup;
+            document.getElementById('dem-type').innerText = geoData.demType;
+            document.getElementById('dem-retention').innerText = geoData.retention;
+
+            // 입지 환경 종합 소견 출력 (실제 선택 상권 정보 반영)
+            document.getElementById('district-detailed-feedback').innerHTML = `
+                <strong>${geoData.name} (${geoData.description})</strong> 중심의 <strong>${industryModel.name}</strong> 소견서:<br><br>
+                • <strong>입지 임대 특징:</strong> 평균 고정세가 ${formatWon(geoData.averageRent)} 선이며 권리금 평균은 ${formatWon(geoData.averagePremium)} 수준에 도달하여 초기 자본 확보 난이도가 높은 편에 해당합니다.<br>
+                • <strong>경영 성공 대책:</strong> ${resData.feedback}<br>
+                • <strong>소비 타겟 정보:</strong> 주로 주중에 집중되는 ${geoData.demType} 분과들의 흐름에 알맞은 마케팅 전단 배포 및 공간 확보를 강구하는 방안이 매우 이롭습니다.
+            `;
+
+            showToast(`${geoData.name} 입지 진단이 완수되었습니다.`, "success");
+        }
+
+        // ==========================================
+        // 5. 수기 데이터 관리 테이블 관리 (CRUD)
+        // ==========================================
+        function renderDataManagementTable() {
+            const tbody = document.getElementById('financial-data-tbody');
+            const placeholder = document.getElementById('no-data-placeholder');
+            tbody.innerHTML = '';
+
+            if (!financialData || financialData.length === 0) {
+                placeholder.classList.remove('hidden');
+                return;
+            } else {
+                placeholder.classList.add('hidden');
+            }
+
+            const displayList = [...financialData].sort((a, b) => a.month.localeCompare(b.month));
+
+            displayList.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+
+                const calcVar = row.revenue * (row.variableRate / 100);
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <input type="month" value="${row.month}" data-id="${row.id}" data-field="month" class="table-input bg-transparent border-0 border-b border-transparent focus:border-navy-800 focus:outline-none focus:ring-0 p-1 font-semibold text-slate-700 w-full">
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="relative rounded-lg shadow-sm max-w-[200px]">
+                            <input type="number" min="0" value="${row.revenue}" data-id="${row.id}" data-field="revenue" class="table-input w-full pl-3 pr-8 py-1.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-800">
+                            <span class="absolute inset-y-0 right-3 flex items-center text-slate-400 text-xxs">원</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="relative rounded-lg shadow-sm max-w-[200px]">
+                            <input type="number" min="0" value="${row.fixedCost}" data-id="${row.id}" data-field="fixedCost" class="table-input w-full pl-3 pr-8 py-1.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-800">
+                            <span class="absolute inset-y-0 right-3 flex items-center text-slate-400 text-xxs">원</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="relative rounded-lg shadow-sm max-w-[120px]">
+                            <input type="number" min="0" max="100" value="${row.variableRate}" data-id="${row.id}" data-field="variableRate" class="table-input w-full pl-3 pr-8 py-1.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-800">
+                            <span class="absolute inset-y-0 right-3 flex items-center text-slate-400 text-xxs">%</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-xs text-slate-500 font-semibold">${formatWon(calcVar)}</span>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <button data-delete-id="${row.id}" class="btn-delete text-rose-500 hover:text-rose-700 transition-colors p-1.5 rounded-lg hover:bg-rose-50" title="행 제거">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const inputs = tbody.querySelectorAll('.table-input');
+            inputs.forEach(input => {
+                input.addEventListener('change', (e) => {
+                    const rowId = e.target.getAttribute('data-id');
+                    const field = e.target.getAttribute('data-field');
+                    let rawVal = e.target.value;
+
+                    const targetIdx = financialData.findIndex(item => item.id === rowId);
+                    if (targetIdx !== -1) {
+                        if (field === 'month') {
+                            financialData[targetIdx].month = rawVal;
+                        } else {
+                            let parsed = parseFloat(rawVal);
+                            if (isNaN(parsed) || parsed < 0) {
+                                parsed = 0;
+                                e.target.value = 0;
+                            }
+                            if (field === 'variableRate' && parsed > 100) {
+                                parsed = 100;
+                                e.target.value = 100;
+                            }
+                            financialData[targetIdx][field] = parsed;
+                        }
+                        saveStorageData();
+                        renderDataManagementTable();
+                    }
+                });
+            });
+
+            const delBtns = tbody.querySelectorAll('.btn-delete');
+            delBtns.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    let btnEl = e.target;
+                    if (e.target.tagName === 'I') {
+                        btnEl = e.target.parentElement;
+                    }
+                    const deleteId = btnEl.getAttribute('data-delete-id');
+                    financialData = financialData.filter(item => item.id !== deleteId);
+                    saveStorageData();
+                    renderDataManagementTable();
+                    showToast("선택하신 월 재무 정보가 정상 제외되었습니다.", "info");
+                });
+            });
+        }
+
+        // ==========================================
+        // 6. 뷰 이동 및 네비게이션 제어
+        // ==========================================
+        function setupNavigation() {
+            const buttons = document.querySelectorAll('.nav-btn');
+            const panels = document.querySelectorAll('.content-panel');
+            const pageTitle = document.getElementById('page-title');
+
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('data-target');
+
+                    buttons.forEach(b => {
+                        b.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm hover:bg-navy-900 hover:text-white text-slate-300";
+                    });
+                    btn.className = "nav-btn w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-150 text-left font-medium text-sm bg-navy-800 text-white shadow-sm";
+
+                    panels.forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`panel-${targetId}`).classList.remove('hidden');
+
+                    const titles = {
+                        'dashboard': '핵심 재무 대시보드',
+                        'bep': '손익분기점(BEP) 실시간 시뮬레이터',
+                        'district': '지리 기반 상권 입지 시뮬레이션',
+                        'data-management': '소상공인 정밀 재무 장부 관리'
+                    };
+                    pageTitle.innerText = titles[targetId] || '비즈니스 시뮬레이터';
+
+                    if (targetId === 'dashboard') {
+                        updateDashboardUI();
+                    } else if (targetId === 'bep') {
+                        updateBepUI();
+                    } else if (targetId === 'district') {
+                        updateSelectedLocationSummary();
+                    } else if (targetId === 'data-management') {
+                        renderDataManagementTable();
+                    }
+
+                    sidebar.classList.add('-translate-x-full');
+                    overlay.classList.add('hidden');
+                });
+            });
+
+            const mobToggle = document.getElementById('mobile-menu-toggle');
+            const mobClose = document.getElementById('mobile-menu-close');
+
+            mobToggle.addEventListener('click', () => {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            });
+
+            const closeAction = () => {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            };
+
+            mobClose.addEventListener('click', closeAction);
+            overlay.addEventListener('click', closeAction);
+        }
+
+        // ==========================================
+        // 7. 컨트롤 버튼 이벤트 바인딩
+        // ==========================================
+        function setupEventListeners() {
+            // 7.1 손익분기 설정 바 슬라이더 핸들러
+            const profitRange = document.getElementById('target-profit-range');
+            profitRange.addEventListener('input', () => {
+                updateBepUI();
+            });
+
+            const ticketInput = document.getElementById('bep-average-ticket');
+            ticketInput.addEventListener('input', () => {
+                updateBepUI();
+            });
+
+            // 7.1.2 손익분기 고정비 편집용 펜슬 토글 처리
+            const editBepFixedBtn = document.getElementById('btn-edit-bep-fixed');
+            const fixedInputContainer = document.getElementById('bep-fixed-input-container');
+            const fixedInputField = document.getElementById('bep-fixed-input-field');
+
+            editBepFixedBtn.addEventListener('click', () => {
+                fixedInputContainer.classList.toggle('hidden');
+            });
+
+            fixedInputField.addEventListener('input', (e) => {
+                const entered = parseFloat(e.target.value);
+                if (!isNaN(entered) && entered >= 0) {
+                    overrideFixedCost = entered;
+                    updateBepUI();
+                }
+            });
+
+            // 7.2 상권 입지 관련 인터랙션
+            const locSelect = document.getElementById('district-location');
+            locSelect.addEventListener('change', () => {
+                updateSelectedLocationSummary();
+            });
+
+            // 상권 임대료 데이터 적용 연동 (Apply to BEP)
+            const applyRentBtn = document.getElementById('btn-apply-rent-to-bep');
+            applyRentBtn.addEventListener('click', () => {
+                const locKey = locSelect.value;
+                const geoData = GEOGRAPHIC_DISTRICT_DB[locKey];
+                if (geoData) {
+                    overrideFixedCost = geoData.averageRent;
+                    showToast(`${geoData.name}의 평균 월 임대료(${formatWon(geoData.averageRent)})를 BEP 고정비에 이식했습니다.`, "info");
+                }
+            });
+
+            const runDistrictBtn = document.getElementById('btn-run-district-sim');
+            runDistrictBtn.addEventListener('click', () => {
+                runDistrictSimulation();
+            });
+
+            // 7.3 데이터 테이블 관리: 신규 행 삽입
+            const addRowBtn = document.getElementById('btn-add-row');
+            addRowBtn.addEventListener('click', () => {
+                let newMonthStr = "2026-06";
+                if (financialData.length > 0) {
+                    const sorted = [...financialData].sort((a, b) => a.month.localeCompare(b.month));
+                    const lastMonth = sorted[sorted.length - 1].month;
+                    const parts = lastMonth.split('-');
+                    let yr = parseInt(parts[0]);
+                    let mn = parseInt(parts[1]) + 1;
+                    if (mn > 12) {
+                        mn = 1;
+                        yr += 1;
+                    }
+                    newMonthStr = `${yr}-${String(mn).padStart(2, '0')}`;
+                }
+
+                const newRow = {
+                    id: String(Date.now()),
+                    month: newMonthStr,
+                    revenue: 20000000,
+                    fixedCost: 4500000,
+                    variableRate: 35
+                };
+
+                financialData.push(newRow);
+                saveStorageData();
+                renderDataManagementTable();
+                showToast(`${newMonthStr} 신규 재무 데이터 행이 삽입되었습니다.`, "success");
+            });
+
+            // 7.4 데이터 전면 파괴형 초기화
+            const resetBtn = document.getElementById('btn-reset-all');
+            resetBtn.addEventListener('click', () => {
+                if (confirm("정말 등록된 모든 월별 재무 데이터 정보를 파기하시겠습니까?\n이 동작은 되돌릴 수 없으며 로컬스토리지가 완전히 비워집니다.")) {
+                    financialData = [];
+                    overrideFixedCost = null;
+                    saveStorageData();
+                    renderDataManagementTable();
+                    showToast("기존의 모든 소상공인 재무 정보가 영구 초기화되었습니다.", "error");
+                }
+            });
+
+            // 7.5 수동 영속 보관 버튼
+            const manualSaveBtn = document.getElementById('btn-manual-save');
+            manualSaveBtn.addEventListener('click', () => {
+                saveStorageData();
+                showToast("현재 정보가 로컬 스토리지 안전 저장소에 반영 완료되었습니다.", "success");
+            });
+        }
+
+        // ==========================================
+        // 8. 초기 구동 진입점 (DOM Ready)
+        // ==========================================
+        window.onload = function () {
+            loadStorageData();
+            initCharts();
+            setupNavigation();
+            setupEventListeners();
+            updateDashboardUI();
+        };
+    </script>
+</body>
+</html>
